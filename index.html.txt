@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>심플 투두 리스트 (Todo List)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto+Sans+KR', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .todo-item {
+            transition: all 0.2s ease;
+        }
+
+        .todo-item:hover {
+            transform: translateX(4px);
+        }
+
+        .completed-text {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        /* Custom Checkbox Style */
+        .custom-checkbox {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .custom-checkbox.checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+        }
+
+        .custom-checkbox i {
+            color: white;
+            font-size: 12px;
+            display: none;
+        }
+
+        .custom-checkbox.checked i {
+            display: block;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+    <div class="max-w-md mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white">
+            <h1 class="text-2xl font-bold mb-1">오늘의 할 일</h1>
+            <p class="text-blue-100 text-sm" id="date-display"></p>
+        </div>
+
+        <!-- Input Section -->
+        <div class="p-6 border-b border-gray-100">
+            <form id="todo-form" class="flex gap-2">
+                <input type="text" id="todo-input" 
+                    placeholder="새로운 할 일을 입력하세요..." 
+                    class="flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                <button type="submit" 
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center justify-center">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex border-b border-gray-100">
+            <button onclick="setFilter('all')" id="filter-all" class="flex-1 py-3 text-sm font-medium border-b-2 border-blue-600 text-blue-600 transition-all">전체</button>
+            <button onclick="setFilter('active')" id="filter-active" class="flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-blue-500 transition-all">진행중</button>
+            <button onclick="setFilter('completed')" id="filter-completed" class="flex-1 py-3 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-blue-500 transition-all">완료</button>
+        </div>
+
+        <!-- Todo List -->
+        <ul id="todo-list" class="divide-y divide-gray-100 max-h-[400px] overflow-y-auto p-2">
+            <!-- Items will be injected here -->
+        </ul>
+
+        <!-- Stats Footer -->
+        <div class="p-4 bg-gray-50 text-xs text-gray-500 flex justify-between items-center">
+            <span id="todo-count">0개의 항목 남음</span>
+            <button onclick="clearCompleted()" class="hover:text-red-500 transition-colors">완료 항목 삭제</button>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        let todos = JSON.parse(localStorage.getItem('todos')) || [];
+        let currentFilter = 'all';
+
+        // Elements
+        const todoForm = document.getElementById('todo-form');
+        const todoInput = document.getElementById('todo-input');
+        const todoList = document.getElementById('todo-list');
+        const dateDisplay = document.getElementById('date-display');
+        const todoCount = document.getElementById('todo-count');
+
+        // Initialize
+        window.onload = () => {
+            renderTodos();
+            updateDate();
+        };
+
+        // Update Date Display
+        function updateDate() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            dateDisplay.innerText = now.toLocaleDateString('ko-KR', options);
+        }
+
+        // Add Todo
+        todoForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = todoInput.value.trim();
+            if (text) {
+                const newTodo = {
+                    id: Date.now(),
+                    text: text,
+                    completed: false
+                };
+                todos.unshift(newTodo);
+                saveAndRender();
+                todoInput.value = '';
+            }
+        });
+
+        // Toggle Status
+        function toggleTodo(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? { ...todo, completed: !todo.completed } : todo
+            );
+            saveAndRender();
+        }
+
+        // Delete Todo
+        function deleteTodo(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveAndRender();
+        }
+
+        // Clear Completed
+        function clearCompleted() {
+            todos = todos.filter(todo => !todo.completed);
+            saveAndRender();
+        }
+
+        // Set Filter
+        function setFilter(filter) {
+            currentFilter = filter;
+            
+            // Update UI tabs
+            ['all', 'active', 'completed'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.classList.add('border-blue-600', 'text-blue-600');
+                    btn.classList.remove('border-transparent', 'text-gray-500');
+                } else {
+                    btn.classList.remove('border-blue-600', 'text-blue-600');
+                    btn.classList.add('border-transparent', 'text-gray-500');
+                }
+            });
+
+            renderTodos();
+        }
+
+        // LocalStorage Sync
+        function saveAndRender() {
+            localStorage.setItem('todos', JSON.stringify(todos));
+            renderTodos();
+        }
+
+        // Render Todo List
+        function renderTodos() {
+            const filteredTodos = todos.filter(todo => {
+                if (currentFilter === 'active') return !todo.completed;
+                if (currentFilter === 'completed') return todo.completed;
+                return true;
+            });
+
+            todoList.innerHTML = '';
+
+            if (filteredTodos.length === 0) {
+                todoList.innerHTML = `
+                    <div class="py-10 text-center text-gray-400">
+                        <i class="fas fa-clipboard-list text-4xl mb-3 block"></i>
+                        <p>할 일이 없습니다.</p>
+                    </div>
+                `;
+            }
+
+            filteredTodos.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = 'todo-item flex items-center justify-between p-4 hover:bg-gray-50 rounded-xl group';
+                
+                li.innerHTML = `
+                    <div class="flex items-center gap-3 flex-1 cursor-pointer" onclick="toggleTodo(${todo.id})">
+                        <div class="custom-checkbox ${todo.completed ? 'checked' : ''}">
+                            <i class="fas fa-check"></i>
+                        </div>
+                        <span class="text-gray-700 ${todo.completed ? 'completed-text' : ''}">${todo.text}</span>
+                    </div>
+                    <button onclick="deleteTodo(${todo.id})" class="text-gray-300 hover:text-red-500 p-2 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                `;
+                todoList.appendChild(li);
+            });
+
+            // Update remaining count
+            const remaining = todos.filter(t => !t.completed).length;
+            todoCount.innerText = `${remaining}개의 항목 남음`;
+        }
+    </script>
+</body>
+</html>
